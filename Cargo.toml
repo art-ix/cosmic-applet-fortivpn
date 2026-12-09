@@ -1,6 +1,6 @@
 [package]
 name = "cosmic-applet-fortivpn"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2024"
 license = "MIT"
 description = "COSMIC panel applet to toggle openfortivpn"

@@ -8,13 +8,13 @@ use crate::{
 };
 use cosmic::{
     Element, Task, app,
-    applet::{menu_button, padded_control},
+    applet::{cosmic_panel_config::PanelAnchor, menu_button, padded_control},
     cosmic_theme::Spacing,
     iced::{
         Alignment, Background, Border, Color, Length, Subscription,
         futures::{SinkExt, StreamExt, channel::mpsc, stream::select},
         stream,
-        widget::{stack, svg},
+        widget::stack,
         window,
     },
     theme,
@@ -22,7 +22,6 @@ use cosmic::{
 };
 use std::{
     any::TypeId,
-    rc::Rc,
     time::{Duration, Instant, SystemTime},
 };
 
@@ -496,36 +495,33 @@ impl cosmic::Application for FortiVpnApplet {
     }
 
     fn view(&self) -> Element<'_, Message> {
-        let applet = &self.core.applet;
-        let (w, h) = applet.suggested_size(true);
-        // jak `icon_button`, ale z kropka stanu w prawym dolnym rogu
-        let glyph = icon::icon(icon::from_name(self.icon()).symbolic(true).size(w).into())
-            .class(theme::Svg::Custom(Rc::new(|t| svg::Style {
-                color: Some(t.cosmic().background(t.transparent).on.into()),
-            })))
-            .width(Length::Fixed(w.into()))
-            .height(Length::Fixed(h.into()));
-        let mut layers: Vec<Element<'_, Message>> = vec![glyph.into()];
-        if let Some(color) = self.state_color(theme::active().cosmic()) {
-            let transitional = matches!(self.state, VpnState::Connecting | VpnState::Disconnecting);
-            let a = if transitional && self.blink { 0.3 } else { 1.0 };
-            let size = (f32::from(w) * 0.4).round().max(5.0);
-            layers.push(
-                container(state_dot(Color { a, ..color }, size))
-                    .width(Length::Fill)
-                    .height(Length::Fill)
-                    .align_right(Length::Fill)
-                    .align_bottom(Length::Fill)
-                    .into(),
-            );
-        }
-        let content = stack(layers)
-            .width(Length::Fixed(w.into()))
-            .height(Length::Fixed(h.into()));
-        applet
-            .button_from_element(content, true)
-            .on_press_down(Message::TogglePopup)
-            .into()
+        let button = self
+            .core
+            .applet
+            .icon_button(self.icon())
+            .on_press_down(Message::TogglePopup);
+        let Some(color) = self.state_color(theme::active().cosmic()) else {
+            return button.into();
+        };
+        let transitional = matches!(self.state, VpnState::Connecting | VpnState::Disconnecting);
+        let a = if transitional && self.blink { 0.3 } else { 1.0 };
+        // kropka jak w aplecie baterii COSMIC: 4x4 px, 2 px od krawedzi przy panelu, wysrodkowana
+        let (align_x, align_y) = match self.core.applet.anchor {
+            PanelAnchor::Left => (Alignment::Start, Alignment::Center),
+            PanelAnchor::Right => (Alignment::End, Alignment::Center),
+            PanelAnchor::Top => (Alignment::Center, Alignment::Start),
+            PanelAnchor::Bottom => (Alignment::Center, Alignment::End),
+        };
+        stack![
+            button,
+            container(state_dot(Color { a, ..color }, 4.0))
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .align_x(align_x)
+                .align_y(align_y)
+                .padding(2.0)
+        ]
+        .into()
     }
 
     fn view_window(&self, _id: window::Id) -> Element<'_, Message> {
